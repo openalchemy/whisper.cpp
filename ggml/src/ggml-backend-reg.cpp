@@ -193,11 +193,29 @@ struct ggml_backend_registry {
 #endif
         backends.push_back({ reg, std::move(handle) });
         for (size_t i = 0; i < ggml_backend_reg_dev_count(reg); i++) {
-            register_device(ggml_backend_reg_dev_get(reg, i));
+            // Belt + suspenders with the NULL guard inside
+            // register_device: log here so a Blackwell-style partial
+            // enumeration is visible in the log.
+            ggml_backend_dev_t dev = ggml_backend_reg_dev_get(reg, i);
+            if (!dev) {
+                GGML_LOG_DEBUG("%s: backend %s returned NULL for device %zu/%zu — skipping (CUDA partial enum on Blackwell etc.)\n",
+                    __func__, ggml_backend_reg_name(reg), i, ggml_backend_reg_dev_count(reg));
+                continue;
+            }
+            register_device(dev);
         }
     }
 
     void register_device(ggml_backend_dev_t device) {
+        // Patch (OpenAlchemy fork): on RTX 50-series Blackwell (sm_120)
+        // the CUDA backend's reg_dev_get(i) can return NULL for a
+        // partially-enumerated slot. Without this guard the NULL
+        // pointer is pushed into the devices vector and crashes every
+        // downstream caller (dev_by_type, dev_by_name, etc) with
+        // GGML_ASSERT(device) in ggml_backend_dev_name/_type/_reg.
+        if (!device) {
+            return;
+        }
         for (auto & dev : devices) {
             if (dev == device) {
                 return;
@@ -338,6 +356,12 @@ ggml_backend_dev_t ggml_backend_dev_get(size_t index) {
 ggml_backend_dev_t ggml_backend_dev_by_name(const char * name) {
     for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
         ggml_backend_dev_t dev = ggml_backend_dev_get(i);
+        // Patch (OpenAlchemy fork): on Blackwell sm_120 the CUDA
+        // backend's partial device-registration path can leave NULL
+        // slots in get_reg().devices; calling ggml_backend_dev_name
+        // on NULL hits GGML_ASSERT and crashes the process. Skip the
+        // slot defensively so callers see a missing device instead.
+        if (!dev) continue;
         if (striequals(ggml_backend_dev_name(dev), name)) {
             return dev;
         }
@@ -348,6 +372,8 @@ ggml_backend_dev_t ggml_backend_dev_by_name(const char * name) {
 ggml_backend_dev_t ggml_backend_dev_by_type(enum ggml_backend_dev_type type) {
     for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
         ggml_backend_dev_t dev = ggml_backend_dev_get(i);
+        // Same Blackwell NULL-slot guard as ggml_backend_dev_by_name.
+        if (!dev) continue;
         if (ggml_backend_dev_type(dev) == type) {
             return dev;
         }

@@ -1296,6 +1296,9 @@ static ggml_backend_t whisper_backend_init_gpu(const whisper_context_params & pa
     if (params.use_gpu) {
         for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
             ggml_backend_dev_t dev_cur = ggml_backend_dev_get(i);
+            // Patch (OpenAlchemy fork): Blackwell NULL-slot guard;
+            // see ggml-backend-reg.cpp for context.
+            if (!dev_cur) continue;
             enum ggml_backend_dev_type dev_type = ggml_backend_dev_type(dev_cur);
             const char * dev_name = ggml_backend_dev_name(dev_cur);
             WHISPER_LOG_INFO("%s: device %zu: %s (type: %d)\n", __func__, i, dev_name, dev_type);
@@ -1338,6 +1341,8 @@ static std::vector<ggml_backend_t> whisper_backend_init(const whisper_context_pa
     // ACCEL backends
     for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
         ggml_backend_dev_t dev = ggml_backend_dev_get(i);
+        // Patch (OpenAlchemy fork): Blackwell NULL-slot guard.
+        if (!dev) continue;
         if (ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_ACCEL) {
             WHISPER_LOG_INFO("%s: using %s backend\n", __func__, ggml_backend_dev_name(dev));
             ggml_backend_t backend = ggml_backend_dev_init(dev, nullptr);
