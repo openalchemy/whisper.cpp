@@ -1,4 +1,24 @@
-# whisper.cpp
+# whisper.cpp — OpenAlchemy fork
+
+> **This is the OpenAlchemy fork of whisper.cpp.** It tracks upstream
+> [`ggml-org/whisper.cpp`](https://github.com/ggml-org/whisper.cpp) and
+> carries patches that aren't (yet) in upstream — currently NULL-slot
+> guards for RTX 50-series Blackwell (sm_120) partial CUDA enumeration,
+> which otherwise crashes whisper.cpp on those GPUs via
+> `GGML_ASSERT(device)` during backend init.
+>
+> This fork powers the speech-to-text path of the
+> [**OpenAlchemy**](https://openalchemy.io) distributed AI inference
+> network — open-source models running on operator GPUs (RTX 4090 /
+> 5080 / 5090, Apple Silicon, etc.) with credit-denominated billing and
+> an OpenAI-compatible API at `https://api.openalchemy.io`. The
+> `/v1/audio/transcriptions` and `/v1/audio/translations` endpoints
+> route every request through whisper.cpp on a remote operator's GPU.
+>
+> Play with it: <https://grid.openalchemy.io/playground/stt>
+> Run a worker: <https://openalchemy.io>
+>
+> ---
 
 ![whisper.cpp](https://user-images.githubusercontent.com/1991296/235238348-05d0f6a4-da44-4900-a1de-d0707e75b763.jpeg)
 
